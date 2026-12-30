@@ -1,5 +1,22 @@
 import { z } from "zod";
 
+// The service declaration (built to dist/service.mjs) carries the database
+// binding and the platform-variable inputs. On Prisma Compute nothing but the
+// port arrives through the environment, so the database URL and the secrets
+// below are read from the service node, never from process.env.
+const service = require("../../service.mjs") as {
+  load: () => { db: { url: string } };
+  input: () => {
+    jwtSecret: { expose: () => string };
+    telegramBotToken: { expose: () => string };
+    masterEncryptionKey: { expose: () => string };
+    redisUrl: string;
+  };
+};
+
+const serviceDb = service.load();
+const serviceInput = service.input();
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).optional().default("development"),
   DATABASE_URL: z.string().url(),
@@ -312,36 +329,16 @@ const defaultEnvFallback: Env = envSchema.parse({
 const parseEnv = (): Env => {
   const envInput = {
     ...process.env,
-    DATABASE_URL:
-      process.env.DATABASE_URL ||
-      (process.env.NODE_ENV === "test" || process.env.VITEST
-        ? "postgresql://postgres:postgres@localhost:5432/stellar_alerts"
-        : undefined),
-    TELEGRAM_BOT_TOKEN:
-      process.env.TELEGRAM_BOT_TOKEN ||
-      (process.env.NODE_ENV === "test" || process.env.VITEST
-        ? "dummy-telegram-bot-token"
-        : undefined),
-    JWT_SECRET:
-      process.env.JWT_SECRET ||
-      (process.env.NODE_ENV === "test" || process.env.VITEST
-        ? "dummy-jwt-secret-key-12345"
-        : undefined),
+    DATABASE_URL: serviceDb.db.url,
+    TELEGRAM_BOT_TOKEN: serviceInput.telegramBotToken.expose(),
+    JWT_SECRET: serviceInput.jwtSecret.expose(),
     SLACK_SIGNING_SECRET:
       process.env.SLACK_SIGNING_SECRET ||
       (process.env.NODE_ENV === "test" || process.env.VITEST
         ? "test-slack-signing-secret"
         : undefined),
-    REDIS_URL:
-      process.env.REDIS_URL ||
-      (process.env.NODE_ENV === "test" || process.env.VITEST
-        ? "redis://localhost:6379"
-        : undefined),
-    MASTER_ENCRYPTION_KEY:
-      process.env.MASTER_ENCRYPTION_KEY ||
-      (process.env.NODE_ENV === "test" || process.env.VITEST
-        ? "0123456789abcdef0123456789abcdef"
-        : undefined),
+    REDIS_URL: serviceInput.redisUrl,
+    MASTER_ENCRYPTION_KEY: serviceInput.masterEncryptionKey.expose(),
     MASTER_ENCRYPTION_KEY_VERSION:
       process.env.MASTER_ENCRYPTION_KEY_VERSION || "1",
     MASTER_ENCRYPTION_OLD_KEYS: process.env.MASTER_ENCRYPTION_OLD_KEYS || "{}",

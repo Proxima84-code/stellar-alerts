@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "outDir": "./dist",
+    "resolveJsonModule": true
+  },
+  "include": ["src/service.mts", "src/prisma/contract.d.ts"],
+  "exclude": []
+}
