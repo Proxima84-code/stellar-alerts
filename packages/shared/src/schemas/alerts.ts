@@ -25,7 +25,7 @@ export const alertNotificationSchema = z.object({
   txHash: z.string().optional(),
   contractId: z.string().optional(),
   message: z.string(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   timestamp: z.string(),
 });
 

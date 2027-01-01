@@ -525,9 +525,9 @@ model SacTokenMintBurnEvent {
 model SacTokenSupply {
   contractId        String   @id
   mintBurnEvents    SacTokenMintBurnEvent[]
-  circulatingSupply Decimal  @default("0")
-  totalMinted       Decimal  @default("0")
-  totalBurned        Decimal  @default("0")
+  circulatingSupply Decimal  @default(0)
+  totalMinted       Decimal  @default(0)
+  totalBurned        Decimal  @default(0)
   updatedAt          DateTime @updatedAt
   createdAt           DateTime @default(now())
 }

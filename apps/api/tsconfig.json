@@ -2,7 +2,12 @@
   "compilerOptions": {
     "target": "es2022",
     "module": "commonjs",
-    "lib": ["es2022", "dom", "dom.iterable"],
+    "resolveJsonModule": true,
+    "lib": [
+      "es2022",
+      "dom",
+      "dom.iterable"
+    ],
     "jsx": "react",
     "outDir": "./dist",
     "esModuleInterop": true,
@@ -10,6 +15,14 @@
     "strict": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*", "generated/**/*", "prisma.config.ts"],
-  "exclude": ["src/**/__tests__/**/*", "src/**/*.test.ts", "src/cli/**/*"]
+  "include": [
+    "src/**/*",
+    "generated/**/*",
+    "prisma.config.ts"
+  ],
+  "exclude": [
+    "src/**/__tests__/**/*",
+    "src/**/*.test.ts",
+    "src/cli/**/*"
+  ]
 }

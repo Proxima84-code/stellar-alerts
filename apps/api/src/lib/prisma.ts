@@ -1,7 +1,15 @@
-import { PrismaClient } from '../../generated/prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { env } from '../config/env';
 import { resolvePoolConfig, PoolConfig } from './db-pool';
+import {
+  createCompatClient,
+  coreFromDb,
+  coreFromUrl,
+  poolFromUrl,
+  isPgPool,
+  type CompatCore,
+  type LegacyPrismaClient,
+} from './prisma-compat';
+import service from '../service';
 
 export const DEFAULT_PRISMA_CONNECTION_LIMIT = 50;
 export const DEFAULT_PRISMA_POOL_TIMEOUT_SECONDS = 15;
@@ -14,9 +22,9 @@ export interface DatabasePoolUrlOptions {
 
 /**
  * Ensures `connection_limit` and `pool_timeout` are present in a PostgreSQL
- * connection URL so the Prisma connection pool can absorb high-concurrency
- * watcher bursts (50+ concurrent queries) without exhausting connections.
- * Existing query parameters on `databaseUrl` are preserved unless explicitly
+ * connection URL so the connection pool can absorb high-concurrency watcher
+ * bursts (50+ concurrent queries) without exhausting connections. Existing
+ * query parameters on `databaseUrl` are preserved unless explicitly
  * overridden in `options`.
  */
 export function buildPooledDatabaseUrl(
@@ -48,9 +56,12 @@ export function buildPooledDatabaseUrl(
 let primaryPoolConfig: PoolConfig | null = null;
 let replicaPoolConfig: PoolConfig | null = null;
 
+function poolConfigFor(databaseUrl: string): PoolConfig {
+  return resolvePoolConfig(buildPooledDatabaseUrl(databaseUrl));
+}
+
 function createClient(databaseUrl: string, label: string) {
-  const pooledUrl = buildPooledDatabaseUrl(databaseUrl);
-  const config = resolvePoolConfig(pooledUrl);
+  const config = poolConfigFor(databaseUrl);
   if (label.startsWith('primary')) {
     primaryPoolConfig = config;
   } else if (label === 'replica') {
@@ -60,7 +71,24 @@ function createClient(databaseUrl: string, label: string) {
     `[Prisma] ${label} pool: max=${config.max} connections, acquire timeout=${config.connectionTimeoutMillis}ms, idle timeout=${config.idleTimeoutMillis}ms`
   );
 
-  return new PrismaClient({ adapter: new PrismaPg(config) });
+  return createCompatClient(coreFromUrl(databaseUrl, config));
+}
+
+/**
+ * Builds the primary database core. Under the app runtime (Prisma Compute,
+ * `prisma dev`) the client comes from the service node's database binding —
+ * never from `DATABASE_URL`. Outside the app runtime (tsx dev scripts,
+ * tests) the binding is unavailable, so a client is built from the ambient
+ * `DATABASE_URL`, exactly as the legacy client did.
+ */
+function primaryCore(): CompatCore {
+  try {
+    const { db } = service.load();
+    const pool = isPgPool(db.connection) ? db.connection : poolFromUrl(db.url);
+    return coreFromDb(db.client, pool);
+  } catch {
+    return coreFromUrl(primaryUrl, poolConfigFor(primaryUrl));
+  }
 }
 
 export function getPrimaryPoolConfig(): PoolConfig | null {
@@ -74,9 +102,9 @@ export function getReplicaPoolConfig(): PoolConfig | null {
 const primaryUrl = env.DATABASE_URL || process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/stellar_alerts';
 const replicaUrl = env.READ_REPLICA_URL || process.env.READ_REPLICA_URL;
 
-let primaryClient = createClient(primaryUrl, 'primary');
+let primaryClient: LegacyPrismaClient = createClient(primaryUrl, 'primary');
 
-export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
+export const prisma: LegacyPrismaClient = new Proxy({} as LegacyPrismaClient, {
   get(_target, prop) {
     const value = (primaryClient as unknown as Record<string | symbol, unknown>)[prop];
     if (typeof value === 'function') {
@@ -91,7 +119,7 @@ export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
  * replica is configured and falls back to the primary otherwise, so callers can
  * use it unconditionally.
  */
-export const prismaRead = replicaUrl ? createClient(replicaUrl, 'replica') : prisma;
+export const prismaRead: LegacyPrismaClient = replicaUrl ? createClient(replicaUrl, 'replica') : prisma;
 export const replicaPrisma = prismaRead;
 
 export type DatabaseTarget = 'PRIMARY' | 'REPLICA';
@@ -140,7 +168,7 @@ export async function connectWithRetry() {
  * exhaust PostgreSQL connections.
  */
 export async function executeConcurrentWatcherQueries<T>(
-  tasks: Array<(client: PrismaClient) => Promise<T>>,
+  tasks: Array<(client: LegacyPrismaClient) => Promise<T>>,
   maxConcurrency: number = primaryPoolConfig?.max ?? DEFAULT_PRISMA_CONNECTION_LIMIT
 ): Promise<T[]> {
   if (tasks.length === 0) return [];
@@ -160,4 +188,3 @@ export async function executeConcurrentWatcherQueries<T>(
   await Promise.all(Array.from({ length: workerCount }, () => worker()));
   return results;
 }
-

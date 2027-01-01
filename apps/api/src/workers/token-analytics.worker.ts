@@ -1,4 +1,4 @@
-import { Decimal } from '@prisma/client/runtime/client';
+import { BigNumber as Decimal } from '../lib/prisma-compat';
 import { prisma } from '../lib/prisma';
 import {
   getActiveContractIds,

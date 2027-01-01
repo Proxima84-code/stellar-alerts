@@ -1,5 +1,5 @@
 import * as crypto from 'crypto';
-import { Prisma } from '../../generated/prisma/client';
+import { Prisma } from '../lib/prisma-compat';
 import { prisma } from '../lib/prisma';
 import { createLogger } from '../lib/logger';
 import { buildMerkleTree, generateMerkleProof, hashMerkleLeaf, verifyMerkleProof } from '../utils/merkle-verifier';
