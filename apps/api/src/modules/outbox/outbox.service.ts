@@ -1,11 +1,11 @@
-import type { Prisma } from '../../../generated/prisma/client';
+import type { Prisma } from '../../lib/prisma-compat';
 
 export type OutboxEventType = 'payment.alert' | 'payment.realtime';
 
 export interface OutboxEventInput {
   eventType: OutboxEventType;
   aggregateId: string;
-  payload: Prisma.InputJsonValue;
+  payload: Prisma['InputJsonValue'];
 }
 
 /** The slice of a Prisma client/transaction the service needs. */

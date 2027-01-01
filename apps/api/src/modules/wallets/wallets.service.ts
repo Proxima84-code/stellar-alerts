@@ -1,4 +1,4 @@
-import type { Prisma } from '../../../generated/prisma/client';
+import type { Prisma } from '../../lib/prisma-compat';
 import { prisma, prismaRead } from '../../lib/prisma';
 import { verifyZkProof } from '../../utils/zkp-verifier';
 import {
@@ -114,13 +114,13 @@ export class WalletsService {
     }
 
     const currentMetadata = wallet.metadata && typeof wallet.metadata === 'object' && !Array.isArray(wallet.metadata)
-      ? (wallet.metadata as Record<string, Prisma.InputJsonValue>)
+      ? (wallet.metadata as Record<string, Prisma['InputJsonValue']>)
       : {};
-    const metadata: Record<string, Prisma.InputJsonValue> = { ...currentMetadata };
+    const metadata: Record<string, Prisma['InputJsonValue']> = { ...currentMetadata };
     if (update.nickname !== undefined) metadata.nickname = update.nickname;
     if (update.colorHex !== undefined) metadata.colorHex = update.colorHex;
 
-    const data: Prisma.WalletUpdateInput = { metadata: metadata as Prisma.InputJsonObject };
+    const data: Prisma['WalletUpdateInput'] = { metadata: metadata as Prisma.InputJsonObject };
     if (update.tags !== undefined) {
       const tags = normalizeTags(update.tags);
       data.tags = tags;

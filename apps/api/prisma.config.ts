@@ -1,11 +1,16 @@
-import { defineConfig } from "prisma/config";
+import { defineConfig as orm, prisma7Schema, postgres17, postgresDriver } from "@prisma/orm-postgres/config";
+import { definePrismaConfig } from "prisma/config";
 
-export default defineConfig({
-  schema: "prisma/schema.prisma",
-  migrations: {
-    path: "prisma/migrations",
-  },
-  datasource: {
-    url: process.env.DATABASE_URL ?? "postgresql://user:password@localhost:5432/stellar_alerts?schema=public",
-  },
+export default definePrismaConfig({
+  orm: orm({
+    contract: prisma7Schema("prisma/schema.prisma", {
+      requiredCapabilities: [...postgres17, ...postgresDriver],
+    }),
+    output: "src/prisma",
+    db: {
+      connection:
+        process.env["DATABASE_URL"] ??
+        "postgresql://user:password@localhost:5432/stellar_alerts?schema=public",
+    },
+  }),
 });

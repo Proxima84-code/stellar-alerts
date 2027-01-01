@@ -1,5 +1,4 @@
-import { PrismaClient, Prisma } from '../../generated/prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
+import { createCompatClient, coreFromUrl, poolFromUrl, type LegacyPrismaClient } from './prisma-compat';
 import { env } from '../config/env';
 
 // Read-only query patterns that should be routed to replica
@@ -28,26 +27,20 @@ export interface ReadReplicaConfig {
 }
 
 export class ReadReplicaRouter {
-  private primaryClient: PrismaClient;
-  private replicaClient: PrismaClient | null = null;
+  private primaryClient: LegacyPrismaClient;
+  private replicaClient: LegacyPrismaClient | null = null;
   private config: ReadReplicaConfig;
 
   constructor(config: ReadReplicaConfig) {
     this.config = config;
 
     // Create primary client
-    const primaryAdapter = new PrismaPg({
-      connectionString: config.primaryUrl,
-    });
-    this.primaryClient = new PrismaClient({ adapter: primaryAdapter });
+    this.primaryClient = createCompatClient(coreFromUrl(config.primaryUrl, poolFromUrl(config.primaryUrl)));
 
     // Create replica client if URL provided
     if (config.replicaUrl) {
       try {
-        const replicaAdapter = new PrismaPg({
-          connectionString: config.replicaUrl,
-        });
-        this.replicaClient = new PrismaClient({ adapter: replicaAdapter });
+        this.replicaClient = createCompatClient(coreFromUrl(config.replicaUrl));
         console.log('✅ Read replica client initialized');
       } catch (error) {
         console.warn('⚠️ Failed to initialize read replica client:', error);
@@ -64,7 +57,7 @@ export class ReadReplicaRouter {
   getClient(
     model: string,
     operation: string
-  ): PrismaClient {
+  ): LegacyPrismaClient {
     // If no replica or model is write-heavy, use primary
     if (!this.replicaClient) {
       return this.primaryClient;
@@ -134,7 +127,7 @@ export class ReadReplicaRouter {
     return { primary, replica };
   }
 
-  private async checkHealth(client: PrismaClient): Promise<boolean> {
+  private async checkHealth(client: LegacyPrismaClient): Promise<boolean> {
     try {
       await client.$queryRaw`SELECT 1`;
       return true;
@@ -146,14 +139,14 @@ export class ReadReplicaRouter {
   /**
    * Get the primary client (for writes)
    */
-  getPrimaryClient(): PrismaClient {
+  getPrimaryClient(): LegacyPrismaClient {
     return this.primaryClient;
   }
 
   /**
    * Get the replica client (for reads, if available)
    */
-  getReplicaClient(): PrismaClient | null {
+  getReplicaClient(): LegacyPrismaClient | null {
     return this.replicaClient;
   }
 }

@@ -5,7 +5,7 @@
  * Telegram, Email, WhatsApp, Discord, Slack, Push Protocol, PagerDuty, and Opsgenie.
  */
 
-import { Prisma } from '../../../generated/prisma/client';
+import { Prisma } from '../../lib/prisma-compat';
 import type { EmailTemplateDTO } from '@stellar-alerts/shared';
 import { prisma } from '../../lib/prisma';
 import { mfaService } from '../auth/mfa.service';
